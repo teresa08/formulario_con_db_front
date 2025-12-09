@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>CRUD Avanzado con PostgreSQL</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2rem;
+            background-color: #f9f9f9;
+        }
+        .form-container, .list-container {
+            background: white;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        input, button {
+            margin: 0.4rem;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+        }
+        .delete-btn:hover {
+            background-color: #a71e2a;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+
+<div class="form-container">
+    <h2>📝 Agregar Usuario</h2>
+    <input type="text" id="nombre" placeholder="Nombre" required>
+    <input type="text" id="apellido" placeholder="Apellido" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="tel" id="telefono" placeholder="Teléfono">
+    <input type="date" id="fecha_nacimiento">
+    <input type="text" id="ciudad" placeholder="Ciudad">
+    <button onclick="crearUsuario()">Crear Usuario</button>
+</div>
+
+<div class="list-container">
+    <h2>👥 Lista de Usuarios</h2>
+    <button onclick="cargarUsuarios()">🔄 Recargar</button>
+    <table id="tablaUsuarios">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Apellido</th>
+                <th>Email</th>
+                <th>Teléfono</th>
+                <th>Fecha Nac.</th>
+                <th>Ciudad</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = 'https://formulario-con-db.onrender.com/api/usuarios';
+
+   async function cargarUsuarios() {
+  try {
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error('Error al cargar usuarios');
+    const usuarios = await res.json();
+
+    const tbody = document.querySelector('#tablaUsuarios tbody');
+    tbody.innerHTML = '';
+
+    usuarios.forEach(u => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${u.id}</td>
+        <td>${u.nombre}</td>
+        <td>${u.apellido}</td>
+        <td>${u.email}</td>
+        <td>${u.telefono || ''}</td>
+        <td>${u.fecha_nacimiento ? u.fecha_nacimiento.split('T')[0] : ''}</td>
+        <td>${u.ciudad || ''}</td>
+        <td>
+          <button class="edit-btn" data-id="${u.id}">✏️ Editar</button>
+          <button class="delete-btn" data-id="${u.id}">🗑️ Eliminar</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.querySelectorAll('.edit-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = parseInt(e.target.getAttribute('data-id'));
+        const usuario = usuarios.find(u => u.id === id);
+        if (usuario) editarUsuario(id, usuario);
+      });
+    });
+
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = parseInt(e.target.getAttribute('data-id'));
+        eliminarUsuario(id);
+      });
+    });
+
+  } catch (err) {
+    console.error(err);
+    alert('No se pudieron cargar los usuarios.');
+  }
+}
+
+    async function crearUsuario() {
+        const campos = ['nombre', 'apellido', 'email', 'telefono', 'fecha_nacimiento', 'ciudad'];
+        const datos = {};
+        let vacio = false;
+
+        campos.forEach(campo => {
+            const valor = document.getElementById(campo).value.trim();
+            if ((campo === 'nombre' || campo === 'apellido' || campo === 'email') && !valor) {
+                vacio = true;
+            }
+            datos[campo] = valor || null;
+        });
+
+        if (vacio) {
+            alert('Los campos Nombre, Apellido y Email son obligatorios.');
+            return;
+        }
+
+        try {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(datos)
+            });
+            if (!res.ok) {
+                const error = await res.text();
+                throw new Error(error || 'Error al crear el usuario');
+            }
+            alert('Usuario creado con éxito');
+            campos.forEach(c => document.getElementById(c).value = '');
+            cargarUsuarios();
+        } catch (err) {
+            console.error(err);
+            alert('Error al crear usuario: ' + err.message);
+        }
+    }
+
+    async function eliminarUsuario(id) {
+        if (!confirm('¿Estás seguro de que deseas eliminar este usuario?')) return;
+        try {
+            const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Error al eliminar');
+            alert('Usuario eliminado');
+            cargarUsuarios();
+        } catch (err) {
+            console.error(err);
+            alert('Error al eliminar usuario');
+        }
+    }
+
+    function editarUsuario(id, usuario) {
+        const nuevoNombre = prompt('Nombre:', usuario.nombre) || usuario.nombre;
+        const nuevoApellido = prompt('Apellido:', usuario.apellido) || usuario.apellido;
+        const nuevoEmail = prompt('Email:', usuario.email) || usuario.email;
+        const nuevoTelefono = prompt('Teléfono:', usuario.telefono || '') || null;
+        const nuevaFecha = prompt('Fecha de nacimiento (YYYY-MM-DD):', usuario.fecha_nacimiento ? usuario.fecha_nacimiento.split('T')[0] : '') || null;
+        const nuevaCiudad = prompt('Ciudad:', usuario.ciudad || '') || null;
+
+        const datosActualizados = {
+            nombre: nuevoNombre,
+            apellido: nuevoApellido,
+            email: nuevoEmail,
+            telefono: nuevoTelefono,
+            fecha_nacimiento: nuevaFecha,
+            ciudad: nuevaCiudad
+        };
+
+        fetch(`${API_URL}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datosActualizados)
+        })
+        .then(res => {
+            if (res.ok) {
+                alert('Usuario actualizado');
+                cargarUsuarios();
+            } else {
+                return res.text().then(text => { throw new Error(text || 'Error en la actualización'); });
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Error al actualizar: ' + err.message);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', cargarUsuarios);
+</script>
+
+</body>
+</html>
